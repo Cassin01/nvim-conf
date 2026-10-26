@@ -764,11 +764,6 @@
  ;   (require :core.pack.lsp))
  }
 
-{1 :tami5/lspsaga.nvim
- :event ["User plug-lazy-load"]
- :dependencies [:nvim-web-devicons]
- :config (λ [] ((. (require :lspsaga) :setup) {}))}
-
 ;; show type of argument
 ; {1 :ray-x/lsp_signature.nvim
 ;  :event ["User plug-lazy-load"]
