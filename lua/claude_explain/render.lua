@@ -79,6 +79,11 @@ local function chunks(line, ntitle) -- the first ntitle bytes of line are the ti
     return { { line:sub(1, ntitle), TITLE }, { line:sub(ntitle + 1), TEXT } }
 end
 
+-- Pads to w cells plus the 2 a hanging mark may take, for an even panel background that ends at the panel.
+local function pad(line, w)
+    return { (" "):rep(w + 2 - api.nvim_strwidth(line)), TEXT }
+end
+
 function M.clear(buf)
     api.nvim_buf_clear_namespace(buf, NS, 0, -1)
 end
@@ -101,10 +106,9 @@ function M.draw(buf, items, avail)
     local right = limit >= math.min(want, MIN_CODE) -- otherwise too few rows would leave room for the panel
     local col = right and math.min(want, limit) or 0
     local width = math.min(avail - RESERVE - col, MAX_TEXT)
-    -- A block row is "│ " + text + a hang + sign slack: RESERVE without the gap cell. It never goes below MIN_TEXT,
-    -- so a tiny window clips the text instead of growing it.
-    local full = math.max(avail - (RESERVE - 1), MIN_TEXT)
-    local pad = { (" "):rep(vim.o.columns), TEXT } -- clipped at the window edge, for an even panel background
+    -- A block row is "│ " + text + a hang + sign slack: RESERVE without the gap cell. It is capped at MAX_TEXT like
+    -- the panel and never goes below MIN_TEXT, so a tiny window clips the text instead of growing it.
+    local full = math.max(math.min(avail - (RESERVE - 1), MAX_TEXT), MIN_TEXT)
     for _, it in ipairs(items) do
         local first, last, title, body = it[1], it[2], it[3], it[4]
         -- The panel never covers code: rows whose code reaches the column get no panel and the text flows past them.
@@ -117,12 +121,13 @@ function M.draw(buf, items, avail)
             end
         end
         local text = title ~= "" and body ~= "" and title .. ": " .. body or title .. body
-        local lines = M.wrap(text, #free > 0 and width or full)
+        local w = #free > 0 and width or full
+        local lines = M.wrap(text, w)
         for i, row in ipairs(free) do
             local glyph = first == last and "─ " or row == first and "╭ " or row == last and "╰ " or "│ "
             local vt = { { " ", BRACKET }, { glyph, BRACKET } }
             vim.list_extend(vt, chunks(lines[i] or "", i == 1 and #title or 0))
-            vt[#vt + 1] = pad
+            vt[#vt + 1] = pad(lines[i] or "", w)
             api.nvim_buf_set_extmark(buf, NS, row, 0, {
                 virt_text = vt,
                 virt_text_win_col = col,
@@ -134,7 +139,7 @@ function M.draw(buf, items, avail)
         for i = #free + 1, #lines do
             local l = #free > 0 and { { (" "):rep(col) }, { "   ", TEXT } } or { { "│ ", BRACKET } }
             vim.list_extend(l, chunks(lines[i], i == 1 and #title or 0))
-            l[#l + 1] = pad
+            l[#l + 1] = pad(lines[i], w)
             vl[#vl + 1] = l
         end
         if #vl > 0 then -- the overflow under the range, or a block under its first row when no row is free
