@@ -279,8 +279,8 @@
           (local telescope (. (require :telescope) :setup))
           (telescope
             {:defaults {
-             :file_ignore_patterns [".git/" "node_modules" "vendor" "target" ".cache" ".vscode" ".idea" ".sass-cache" ".hg" ".svn"]}}
-            {:pickers
+             :file_ignore_patterns [".git/" "node_modules" "vendor" "target" ".cache" ".vscode" ".idea" ".sass-cache" ".hg" ".svn"]}
+             :pickers
              {:colorscheme {:enable_preview true}}})
           (local prefix ((. (require :kaza.map) :prefix-o) :n :<Space>t :telescope))
           (prefix.map :f (la ((-> (require :telescope.builtin) (. :find_files))
