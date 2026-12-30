@@ -145,7 +145,54 @@ vim.lsp.config('rust_analyzer', {
     },
 })
 
+-- TypeScript 7 is native and ships no tsserver.js, so ts_ls silently falls back to the
+-- older TS bundled with typescript-language-server and reports errors the project's
+-- compiler does not. Projects pinning TS 7+ use its own `tsc --lsp` instead.
+local function project_tsc(root)
+    return vim.fs.joinpath(root, "node_modules/.bin/tsc")
+end
+
+local native_tsc_cache = {}
+local function has_native_tsc(root)
+    if native_tsc_cache[root] == nil then
+        local bin = project_tsc(root)
+        local ok = false
+        if vim.fn.executable(bin) == 1 then
+            local out = vim.system({ bin, "--version" }, { text = true }):wait()
+            local version = vim.version.parse(out.stdout or "")
+            ok = out.code == 0 and version ~= nil and version.major >= 7
+        end
+        native_tsc_cache[root] = ok
+    end
+    return native_tsc_cache[root]
+end
+
+-- Both servers use ts_ls's root detection and split the roots between them. tsc's
+-- upstream root_dir/cmd are not reused: they share a module-local binary cache that
+-- vim.lsp.config() overrides reload, which leaves cmd launching a bare `tsc`.
+local ts_ls_root_dir = vim.lsp.config.ts_ls.root_dir
+
+vim.lsp.config('tsc', {
+    cmd = function(dispatchers, config)
+        return vim.lsp.rpc.start({ project_tsc(config.root_dir), "--lsp", "--stdio" }, dispatchers)
+    end,
+    root_dir = function(bufnr, on_dir)
+        ts_ls_root_dir(bufnr, function(root)
+            if has_native_tsc(root) then
+                on_dir(root)
+            end
+        end)
+    end,
+})
+
 vim.lsp.config('ts_ls', {
+    root_dir = function(bufnr, on_dir)
+        ts_ls_root_dir(bufnr, function(root)
+            if not has_native_tsc(root) then
+                on_dir(root)
+            end
+        end)
+    end,
     init_options = {
         plugins = {
             {
@@ -238,6 +285,7 @@ vim.lsp.enable({
     "lua_ls",
     "rust_analyzer",
     "ts_ls",
+    "tsc",
     "volar",
     "denols",
     "pylsp",

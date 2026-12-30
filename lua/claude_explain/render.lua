@@ -79,9 +79,10 @@ local function chunks(line, ntitle) -- the first ntitle bytes of line are the ti
     return { { line:sub(1, ntitle), TITLE }, { line:sub(ntitle + 1), TEXT } }
 end
 
--- Pads to w cells plus the 2 a hanging mark may take, for an even panel background that ends at the panel.
+-- Pads to w cells plus a hang and the sign slack (2 + 2), for an even panel background that ends at the window
+-- edge; a sign column appearing later clips only the slack.
 local function pad(line, w)
-    return { (" "):rep(w + 2 - api.nvim_strwidth(line)), TEXT }
+    return { (" "):rep(w + 4 - api.nvim_strwidth(line)), TEXT }
 end
 
 function M.clear(buf)
@@ -99,13 +100,14 @@ function M.draw(buf, items, avail)
     end
     local sorted = vim.list_slice(widths)
     table.sort(sorted)
-    -- The column follows typical code (the 95th percentile), so a few long lines do not push it off the screen.
-    -- ponytail: edits to those lines can shift the panel by a few cells; cache the column if that bothers.
+    -- The panel hugs the right edge and may reach left to typical code (the 95th percentile), so a few long lines
+    -- do not squeeze it.
+    -- ponytail: edits to those lines can resize the panel by a few cells; cache the width if that bothers.
     local want = sorted[math.ceil(#sorted * 0.95)] + GAP
     local limit = avail - RESERVE - MIN_TEXT
     local right = limit >= math.min(want, MIN_CODE) -- otherwise too few rows would leave room for the panel
-    local col = right and math.min(want, limit) or 0
-    local width = math.min(avail - RESERVE - col, MAX_TEXT)
+    local width = math.min(avail - RESERVE - math.min(want, limit), MAX_TEXT)
+    local col = right and avail - RESERVE - width or 0
     -- A block row is "│ " + text + a hang + sign slack: RESERVE without the gap cell. It is capped at MAX_TEXT like
     -- the panel and never goes below MIN_TEXT, so a tiny window clips the text instead of growing it.
     local full = math.max(math.min(avail - (RESERVE - 1), MAX_TEXT), MIN_TEXT)

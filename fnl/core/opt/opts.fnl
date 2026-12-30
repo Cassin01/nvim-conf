@@ -19,7 +19,6 @@
  :incsearch true
  :termguicolors true
  :splitkeep :screen ; :topline
- :background :dark
  :mouse :a
 ;; :t_8f "^[[38;2;%lu;%lu;%lum"
 ;; :t_8b "^[[48;2;%lu;%lu;%lum"

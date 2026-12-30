@@ -1114,8 +1114,7 @@
 ;  }
 
 {1 :andymass/vim-matchup
- :event ["User plug-lazy-load"]
- :config (la (tset (. vim :g) :matchup_matchparen_offscreen {:method :popup}))}
+ :init (la (tset (. vim :g) :matchup_matchparen_offscreen {:method :popup}))}
 
 ;; mark
 {1 :kshenoy/vim-signature
@@ -1467,6 +1466,9 @@
 ; (lazy-load :ulwlu/elly.vim                     ) ; elly
 ; (lazy-load :michaeldyrynda/carbon.vim          ) ; carbon
 (lazy-load :rafamadriz/neon                    ) ; neon
+(lazy-load :xero/miasma.nvim)
+(lazy-load :scottmckendry/cyberdream.nvim)
+
 
 ;;; fzf-lua (fuzzy finder)
 {1 :ibhagwan/fzf-lua
