@@ -52,7 +52,19 @@ require("setup")
 -- vim.cmd([[colorscheme nord]])
 -- vim.cmd([[colorscheme nova]])
 -- vim.cmd([[colorscheme neon]])
-vim.cmd([[colorscheme fluoromachine]]) -- default
+-- 'background' is already set from the terminal's OSC 11 reply here (Nvim's startup default).
+local function apply_colorscheme()
+    vim.cmd.colorscheme(vim.o.background == "light" and "github_light_high_contrast" or "fluoromachine")
+end
+apply_colorscheme()
+-- A reply arriving after startup updates 'background' via Nvim's own TermResponse handler.
+vim.api.nvim_create_autocmd("TermResponse", {
+    callback = function(ev)
+        if ev.data.sequence:match("^\27%]11;") then
+            vim.schedule(apply_colorscheme)
+        end
+    end,
+})
 -- vim.cmd([[colorscheme Tomorrow]])
 -- vim.cmd([[colorscheme default]])
 

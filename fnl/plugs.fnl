@@ -171,7 +171,10 @@
 ;              ((-> (require :feline) (. :winbar) (. :setup))))}
 {1 :nvim-lualine/lualine.nvim
  :event ["User plug-lazy-load"]
- :config (la (ref-f :setup :lualine {:options {:globalstatus true}}))
+ ; %.40 cuts the cwd's head with '<'; first in section c so lualine's %< also cuts it first on overflow
+ :config (la (ref-f :setup :lualine
+                    {:options {:globalstatus true}
+                     :sections {:lualine_c ["%.40{fnamemodify(getcwd(),':~')}" :filename]}}))
  :dependencies {1 :nvim-tree/nvim-web-devicons
             :lazy true }}
 
@@ -276,8 +279,8 @@
           (local telescope (. (require :telescope) :setup))
           (telescope
             {:defaults {
-             :file_ignore_patterns [".git/" "node_modules" "vendor" "target" ".cache" ".vscode" ".idea" ".sass-cache" ".hg" ".svn"]}}
-            {:pickers
+             :file_ignore_patterns [".git/" "node_modules" "vendor" "target" ".cache" ".vscode" ".idea" ".sass-cache" ".hg" ".svn"]}
+             :pickers
              {:colorscheme {:enable_preview true}}})
           (local prefix ((. (require :kaza.map) :prefix-o) :n :<Space>t :telescope))
           (prefix.map :f (la ((-> (require :telescope.builtin) (. :find_files))
@@ -477,7 +480,12 @@
            ((. (require :gitsigns) :setup)
             {:current_line_blame true}))}
 
-{1 :sindrets/diffview.nvim :dependencies :nvim-lua/plenary.nvim }
+{1 :sindrets/diffview.nvim
+ :dependencies :nvim-lua/plenary.nvim
+ :cmd [:DiffviewOpen :DiffviewClose :DiffviewFileHistory]
+ :keys [{1 "<Space>gd"
+         2 (λ [] (vim.cmd (if ((. (require :diffview.lib) :get_current_view)) :DiffviewClose :DiffviewOpen)))
+         :desc "[git] toggle diffview"}]}
 
 {1 :kana/vim-submode
  :event ["User plug-lazy-load"]
@@ -756,11 +764,6 @@
  ;   (require :core.pack.lsp))
  }
 
-{1 :tami5/lspsaga.nvim
- :event ["User plug-lazy-load"]
- :dependencies [:nvim-web-devicons]
- :config (λ [] ((. (require :lspsaga) :setup) {}))}
-
 ;; show type of argument
 ; {1 :ray-x/lsp_signature.nvim
 ;  :event ["User plug-lazy-load"]
@@ -907,6 +910,13 @@
              (xprefix.map "v" (λ [] (cli.send {:msg "{selection}"})) "send selection")
              (vim.keymap.set [:n :t :i :x] "<C-.>" (λ [] (cli.focus)) {:desc "[ai] focus"})))}
 
+;; Claude explains the current file beside its line ranges (code: lua/claude_explain)
+{1 :claude-explain ; a bare name (no slash) has no url; lazy rejects specs without [1], dir or url
+ :virtual true
+ :cmd [:ClaudeExplain]
+ :keys [{1 "<Space>ce" 2 "<cmd>ClaudeExplain<cr>" :desc "[ai] explain file"}]
+ :config (λ [_ ?opts] ((. (require :claude_explain) :setup) ?opts))}
+
 ;;; vim
 {1 :Shougo/echodoc.vim
  :event ["User plug-lazy-load"]
@@ -940,7 +950,6 @@
                               (local path (vim.fn.expand :%:p))
                               (vim.cmd (.. "Git add " path))
                               ) "add current")))}
-{1 :sindrets/diffview.nvim}
 
 ; {1 :neogitOrg/neogit
 ;  :dependencies {1 :nvim-lua/plenary.nvim
@@ -1105,8 +1114,7 @@
 ;  }
 
 {1 :andymass/vim-matchup
- :event ["User plug-lazy-load"]
- :config (la (tset (. vim :g) :matchup_matchparen_offscreen {:method :popup}))}
+ :init (la (tset (. vim :g) :matchup_matchparen_offscreen {:method :popup}))}
 
 ;; mark
 {1 :kshenoy/vim-signature
@@ -1458,6 +1466,9 @@
 ; (lazy-load :ulwlu/elly.vim                     ) ; elly
 ; (lazy-load :michaeldyrynda/carbon.vim          ) ; carbon
 (lazy-load :rafamadriz/neon                    ) ; neon
+(lazy-load :xero/miasma.nvim)
+(lazy-load :scottmckendry/cyberdream.nvim)
+
 
 ;;; fzf-lua (fuzzy finder)
 {1 :ibhagwan/fzf-lua
