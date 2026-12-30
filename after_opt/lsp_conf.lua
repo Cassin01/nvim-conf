@@ -145,6 +145,26 @@ vim.lsp.config('rust_analyzer', {
     },
 })
 
+-- Both TypeScript servers can run code found in the project, so that needs the user's consent, which Nvim keeps in
+-- its |trust| list. The answer is cached so that both servers act on the same one, and "ignore" lasts one session.
+local trusted_roots = {}
+local function is_trusted(root)
+    if trusted_roots[root] == nil then
+        local has_project_ts = vim.iter({
+            "node_modules/.bin/tsc",
+            "node_modules/.bin/typescript-language-server",
+            ".yarn/sdks/typescript",
+        }):any(function(path)
+            return vim.uv.fs_stat(vim.fs.joinpath(root, path)) ~= nil
+        end)
+        if has_project_ts then
+            vim.api.nvim_echo({ { "Allow running this project's own TypeScript tools?" } }, false, {})
+        end
+        trusted_roots[root] = has_project_ts and vim.secure.read(root) == true
+    end
+    return trusted_roots[root]
+end
+
 -- TypeScript 7 is native and ships no tsserver.js, so ts_ls silently falls back to the
 -- older TS bundled with typescript-language-server and reports errors the project's
 -- compiler does not. Projects pinning TS 7+ use its own `tsc --lsp` instead.
@@ -157,7 +177,7 @@ local function has_native_tsc(root)
     if native_tsc_cache[root] == nil then
         local bin = project_tsc(root)
         local ok = false
-        if vim.fn.executable(bin) == 1 then
+        if is_trusted(root) and vim.fn.executable(bin) == 1 then
             local out = vim.system({ bin, "--version" }, { text = true }):wait()
             local version = vim.version.parse(out.stdout or "")
             ok = out.code == 0 and version ~= nil and version.major >= 7
@@ -171,6 +191,22 @@ end
 -- upstream root_dir/cmd are not reused: they share a module-local binary cache that
 -- vim.lsp.config() overrides reload, which leaves cmd launching a bare `tsc`.
 local ts_ls_root_dir = vim.lsp.config.ts_ls.root_dir
+
+-- In untrusted projects ts_ls is pinned to Mason's server and the TypeScript bundled with it. Upstream's cmd prefers
+-- the project's server, and the server prefers the project's tsserver.js unless given a valid tsserver.path.
+local ts_ls_cmd = vim.lsp.config.ts_ls.cmd
+local mason_ts_modules = require("mason-registry").get_package("typescript-language-server"):get_install_path()
+    .. "/node_modules"
+local mason_ts_ls = mason_ts_modules .. "/.bin/typescript-language-server"
+local mason_tsserver = mason_ts_modules .. "/typescript/lib/tsserver.js"
+
+local function can_run_ts_ls(root)
+    if is_trusted(root) or (vim.fn.executable(mason_ts_ls) == 1 and vim.uv.fs_stat(mason_tsserver)) then
+        return true
+    end
+    vim.notify_once("ts_ls: untrusted projects need `:MasonInstall typescript-language-server`", vim.log.levels.WARN)
+    return false
+end
 
 vim.lsp.config('tsc', {
     cmd = function(dispatchers, config)
@@ -186,9 +222,22 @@ vim.lsp.config('tsc', {
 })
 
 vim.lsp.config('ts_ls', {
+    cmd = function(dispatchers, config)
+        if is_trusted(config.root_dir) then
+            return ts_ls_cmd(dispatchers, config)
+        end
+        return vim.lsp.rpc.start({ mason_ts_ls, "--stdio" }, dispatchers)
+    end,
+    before_init = function(params, config)
+        if not is_trusted(config.root_dir) then
+            params.initializationOptions = vim.tbl_deep_extend("force", params.initializationOptions or {}, {
+                tsserver = { path = mason_tsserver },
+            })
+        end
+    end,
     root_dir = function(bufnr, on_dir)
         ts_ls_root_dir(bufnr, function(root)
-            if not has_native_tsc(root) then
+            if not has_native_tsc(root) and can_run_ts_ls(root) then
                 on_dir(root)
             end
         end)
