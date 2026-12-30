@@ -24,11 +24,12 @@ if not vim.loop.fs_stat(hotpotpath) then
         "git",
         "clone",
         "--filter=blob:none",
-        "--single-branch",
-        "--branch=master",
         "https://github.com/rktjmp/hotpot.nvim.git",
         hotpotpath,
     })
+    -- v2 rejects this config. Keep in step with fnl/plugs.fnl.
+    -- `clone --branch` with a tag would leave out origin/HEAD, which lazy.nvim needs.
+    vim.fn.system({ "git", "-C", hotpotpath, "checkout", "--quiet", "v1.0.0" })
 end
 
 vim.opt.runtimepath:prepend({ lazypath, hotpotpath })

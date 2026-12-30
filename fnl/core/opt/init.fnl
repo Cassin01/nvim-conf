@@ -6,8 +6,7 @@
 
 ; (tset (. _G.__kaza :f) :dump (req-f :dump :util.list))
 
-(vim.opt.clipboard:append {:unnamedplus true
-                           :unnamed true})
+(vim.opt.clipboard:append [:unnamedplus :unnamed])
 (tset vim.opt :listchars {:tab "▸▹┊"
                           ; :trail "□"
                           :trail "⋅"
